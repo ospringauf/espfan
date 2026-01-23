@@ -17,10 +17,10 @@ ESPHome-based fan controller for 12V PWM fans integrated with Home Assistant.
    - BC547 (NPN, PWM open-collector pull-down)
 - **Resistors / Capacitor (per schematic)**:
    - 10kΩ (MOSFET gate pull-up to +12V)
-   - 2kΩ (GPIO5 → Q2 base)
-   - 2kΩ (GPIO6 → Q3 base)
-   - 300Ω (series on PWM line)
-   - 2kΩ (series on tacho into GPIO8)
+   - 2kΩ (GPIO3 → Q2 base)
+   - 2kΩ (GPIO5 → Q3 base)
+   - 470Ω (series on PWM line)
+   - 4.7kΩ (series on tacho into GPIO9)
    - 10kΩ (tacho pull-up to +3.3V)
    - 100nF (tacho RC filter to GND)
 - **Power Supply**: 12V 2-4A (sufficient for two fans + ESP32)
@@ -28,10 +28,6 @@ ESPHome-based fan controller for 12V PWM fans integrated with Home Assistant.
 
 ### TODO
 
-All previous TODOs around PWM/tacho protection are implemented in the current schematic:
-
-- PWM is driven via an NPN open-collector stage with a series resistor.
-- Tacho has an external pull-up, RC filter to GND, and a series resistor into the ESP32 pin.
 
 Remaining optional improvements:
 
@@ -40,18 +36,18 @@ Remaining optional improvements:
 
 ### Why High-Side Switching?
 
-The P-channel MOSFET high-side switch is **essential** for this design. Testing showed that with a low-side (N-channel) switch, the fans would leak enough current through the PWM and Tacho signal lines to keep spinning even when disconnected from ground. The high-side switch completely cuts +12V power to the fans, ensuring true off state.
+The P-channel MOSFET high-side switch is essential for this design. Testing showed that with a low-side (N-channel) switch, some fans would leak enough current through the PWM and Tacho signal lines to keep spinning even when disconnected from ground. The high-side switch completely cuts +12V power to the fans, ensuring true off state.
 
 ## Pin Assignment (ESP32-S2 Mini)
 
-This file documents the ESP32-S2 variant (see `fancontrol-2/espfan-s2.yaml`). Pin choices use a contiguous GPIO block (5-8) for easier routing on one PCB edge and to avoid typical ESP32 boot/strapping pins.
+This file documents the ESP32-S2 variant (see `fancontrol-2/espfan-s2.yaml`). Pin choices use outer-edge GPIOs (3/5/7/9) for easier wiring and to avoid typical ESP32 boot/strapping pins.
 
 | GPIO Pin | Function | Connection | Notes |
 |----------|----------|------------|-------|
-| GPIO5 | Power Enable | BC547 base via 2kΩ resistor | Avoids GPIO0 boot/strapping behaviour |
-| GPIO6 | PWM Output | Fan PWM via NPN open-collector stage | 25 kHz PWM signal; inverted in ESPHome |
+| GPIO3 | Power Enable | BC547 base via 2kΩ resistor | Avoids GPIO0 boot/strapping behaviour |
+| GPIO5 | PWM Output | Fan PWM via NPN open-collector stage | 25 kHz PWM signal; inverted in ESPHome |
 | GPIO7 | DHT22 Data | DHT22 sensor data pin | If using a DHT22 module, pull-up is typically built in; if using a bare sensor, add 10kΩ pull-up to 3.3V |
-| GPIO8 | Tachometer | Fan tacho wire (one fan) | External pull-up + RC filter + series resistor |
+| GPIO9 | Tachometer | Fan tacho wire (one fan) | External pull-up + RC filter + series resistor |
 | 5V (USB/VBUS) | Power | MP2315 OUT+ → board USB 5V/VBUS | Board generates 3.3V internally |
 | GND | Common ground | Fans GND, ESP32‑S2 GND, MP2315 GND, DHT22 GND | Common ground is critical |
 
@@ -61,31 +57,11 @@ This file documents the ESP32-S2 variant (see `fancontrol-2/espfan-s2.yaml`). Pi
 ### Circuit Diagram
 
 ![schematic](schematic.png)
-#### Power Switching Circuit (High-Side P-Channel MOSFET)
 
-```
-+12V Power Supply
-    |
-   +----------------+--- IRF4905 Source (pin 3)
-    |                |
-    |              10kΩ
-    |                |
-   |                +--- IRF4905 Gate (pin 1)
-    |                          |
-    |                     BC547 Collector (pin 1)
-    |
-   +------ IRF4905 Drain (pin 2) --- Both Fans +12V (switched)
-    
-ESP32-S2 GPIO5 --- 2kΩ --- BC547 Base (pin 2)
-
-ESP32-S2 GND --- BC547 Emitter (pin 3)
-             |
-             +--- Power Supply GND --- Both Fans GND
-```
 
 **How the power switch works:**
-1. GPIO5 HIGH → BC547 conducts → Gate pulled to GND → P-channel MOSFET ON → Fans powered
-2. GPIO5 LOW → BC547 off → Gate pulled to +12V via 10kΩ → P-channel MOSFET OFF → Fans unpowered
+1. GPIO3 HIGH → BC547 conducts → Gate pulled to GND → P-channel MOSFET ON → Fans powered
+2. GPIO3 LOW → BC547 off → Gate pulled to +12V via 10kΩ → P-channel MOSFET OFF → Fans unpowered
 3. The BC547 transistor provides level shifting and isolation between ESP32 (3.3V) and 12V rail
 
 ### DHT22 Sensor
@@ -100,8 +76,8 @@ ESP32-S2 GND --- BC547 Emitter (pin 3)
 Each fan has 4 wires:
 1. **Black** - Ground (GND) → Power supply GND (common ground with ESP32)
 2. **Yellow** - +12V → IRF4905 Drain (pin 2) - switched power
-3. **Green** - Tachometer signal → GPIO8
-4. **Blue** - PWM control → PWM open-collector stage (driven by GPIO6)
+3. **Green** - Tachometer signal → GPIO9
+4. **Blue** - PWM control → PWM open-collector stage (driven by GPIO5)
 
 ### Power Supply
 
@@ -110,11 +86,11 @@ The system is powered from a single 12V power supply:
 ```
 12V Power Supply (2-4A recommended)
    ├─[+12V]─→ IRF4905 Source → Fans (switched)
-    ├─[+12V]─→ MP2315 Buck Converter IN+
-    └─[GND]──→ MP2315 GND, BC547 Emitter, Fans GND, ESP32-S2 GND, DHT22 GND
-                    ↓
-              MP2315 Buck Converter (12V → 5V)
-                    ↓
+   ├─[+12V]─→ MP2315 Buck Converter IN+
+   └─[GND]──→ MP2315 GND, BC547 Emitter, Fans GND, ESP32-S2 GND, DHT22 GND
+
+MP2315 Buck Converter (12V → 5V)
+        ↓
         [5V OUT]─→ ESP32-S2 Mini USB 5V/VBUS (USB connector/cable or VBUS pad)
         [GND]────→ ESP32-S2 GND
 ```
@@ -130,10 +106,8 @@ The system is powered from a single 12V power supply:
 
 **MP2315 Buck Converter Setup:**
 1. Connect 12V input to MP2315 IN+ and GND
-2. Adjust output potentiometer to exactly 5.0V (measure with multimeter at OUT+ and GND)
-3. Disconnect 12V input
+2. Solder bridge for 5V output
 4. Connect 5V output to ESP32-S2 Mini USB 5V/VBUS (USB connector/cable or VBUS pad)
-5. Reconnect 12V input and verify voltage is still 5.0V
 
 **Power Supply Sizing:**
 - Fan current depends on your model; example: Arctic P14 Slim PWM PST is 0.19A each.
@@ -160,7 +134,7 @@ Once flashed and connected, the following entities will be available:
 ### Sensors
 - **Temperature**: Current temperature reading from DHT22 sensor
 - **Humidity**: Current humidity reading from DHT22 sensor
-- **Fan RPM**: Real-time RPM sensor via GPIO8 tacho
+- **Fan RPM**: Real-time RPM sensor via GPIO9 tacho
 
 ### Controls
 - **Fan**: On/Off switch and speed control (0-100%) - used in Manual mode
@@ -191,9 +165,9 @@ All configurations can be adjusted via the `substitutions` section in `fancontro
 substitutions:
    temp_min: "34.0"          # Temperature where fan starts (°C)
    temp_max: "60.0"          # Temperature where fan reaches 100% (°C)
-  temp_hysteresis: "2.0"    # Prevents rapid on/off cycling (°C)
-  rpm_multiplier: "0.5"     # RPM calculation factor (0.5 for 2 pulses/rev)
-  fan_min_power: "0.20"     # Minimum PWM duty (20% - prevents buzzing)
+   temp_hysteresis: "2.0"    # Prevents rapid on/off cycling (°C)
+   rpm_multiplier: "0.5"     # RPM calculation factor (0.5 for 2 pulses/rev)
+   fan_min_power: "0.20"     # Minimum PWM duty (20% - prevents buzzing)
    update_interval: "60s"    # Sensor polling interval
 ```
 
@@ -219,7 +193,7 @@ To find your fan's pulse rate:
 
 2. **Software Configuration**:
    - Edit `secrets.yaml` with your WiFi credentials and passwords
-   - (Optional) Adjust temperature thresholds in `espfan.yaml` substitutions
+   - (Optional) Adjust temperature thresholds in `espfan-s2.yaml` substitutions
 
 3. **Flash ESP32-S2** using ESPHome:
    ```bash
@@ -243,15 +217,15 @@ To find your fan's pulse rate:
 ### Fans don't turn off completely
 - Verify 10kΩ pullup resistor is connected between MOSFET gate and +12V
 - Check BC547 transistor wiring (Collector to Gate, Emitter to GND)
-- Measure gate voltage when GPIO5 is LOW (should be ~12V)
+- Measure gate voltage when GPIO3 is LOW (should be ~12V)
 
 ### Fans briefly turn on during boot
-- With the default mapping (GPIO5), this usually should not happen. If it does, check that GPIO5 is not floating and that the 10k pullup to +12V is present.
+- With the default mapping (GPIO3), this usually should not happen. If it does, check that GPIO3 is not floating and that the 10k pullup to +12V is present.
 
 ### Fan RPM reads incorrectly
 - Adjust `rpm_multiplier` substitution (see Configuration section)
 - Most fans use 2 pulses/revolution, so multiplier is often 0.5
-- Verify tacho wire connected to GPIO8
+- Verify tacho wire connected to GPIO9
 - Verify the external pull-up / RC / series resistor network is present (if using the schematic)
 
 ### DHT22 not responding
@@ -262,7 +236,7 @@ To find your fan's pulse rate:
 
 ### Fan doesn't turn off in auto mode
 - Check that temperature is below `temp_min - temp_hysteresis`
-- Example: With defaults (temp_min=30°C, hysteresis=2°C), fan turns off below 28°C
+- Example: With defaults (temp_min=34°C, hysteresis=2°C), fan turns off below 32°C
 - Verify Auto Mode switch is ON in Home Assistant
 - Check ESPHome logs for temperature control decisions
 

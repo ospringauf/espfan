@@ -15,17 +15,17 @@ This report is derived from the exported netlist, so it reflects **actual electr
 
 | Ref | Value | Footprint | Notes |
 |---|---|---|---|
-| Q1 | IRF4905 | Package_TO_SOT_THT:TO-220-3_Vertical | P-channel MOSFET for high-side switch |
-| Q2 | BC547 | Package_TO_SOT_THT:TO-92_Inline | NPN, used as gate pull-down driver for Q1 |
-| Q3 | BC547 | Package_TO_SOT_THT:TO-92_Inline | NPN, used as open-collector pull-down for PWM |
+| Q1 | IRF4905 | TO-220 | P-channel MOSFET for high-side switch |
+| Q2 | BC547 | TO-92 | NPN, used as gate pull-down driver for Q1 |
+| Q3 | BC547 | TO-92 | NPN, used as open-collector pull-down for PWM |
 | R1 | 10k | (unset) | Pull-up from +12V to Q1 gate (keeps Q1 OFF) |
-| R2 | 2k | (unset) | Series/base resistor from GPIO5 to Q2 base |
-| R3 | 2k | (unset) | Series/base resistor from GPIO6 to Q3 base (PWM drive) |
-| R4 | 300 | (unset) | Series resistor between fan PWM net and Q3 collector |
-| R5 | 2k | (unset) | Series resistor between tacho signal and GPIO8 (input protection) |
+| R2 | 2k | (unset) | Series/base resistor from GPIO3 to Q2 base |
+| R3 | 2k | (unset) | Series/base resistor from GPIO5 to Q3 base (PWM drive) |
+| R4 | 470 | (unset) | Series resistor between fan PWM net and Q3 collector |
+| R5 | 4.7k | (unset) | Series resistor between tacho signal and GPIO9 (input protection) |
 | R6 | 10k | (unset) | Pull-up from tacho signal to +3.3V |
 | C1 | 100nF | (unset) | Capacitor from tacho signal to GND (RC filter) |
-| U1 | AM2302 (DHT22) | Sensor:ASAIR_AM2302_P2.54mm_Vertical | Temp/RH sensor |
+| U1 | AM2302 (DHT22) | external | Temp/RH sensor |
 | M1 | Fan1 | (unset) | 4-pin fan connector model (GND/+12/Tacho/PWM) |
 | M2 | Fan2 | (unset) | 4-pin fan connector model (GND/+12/Tacho/PWM) |
 
@@ -33,7 +33,7 @@ This report is derived from the exported netlist, so it reflects **actual electr
 
 - Q1 (IRF4905): Electrically appropriate as a P-channel high-side switch at 12V, but it is very over-specced (TO-220, huge current rating). For small fan loads this is fine; just ensure your footprint/pinout matches the specific IRF4905 you’ll buy.
 - Q2 (BC547): Appropriate as a small-signal NPN to pull the MOSFET gate down. With R2=2k the base drive is modest but typically sufficient for switching a MOSFET gate.
-- Q3 (BC547): Appropriate for an open-collector PWM pull-down. With R3=2k base resistor it should saturate fine. R4=300Ω limits fault current but still allows up to ~10–20 mA sink depending on the fan’s internal pull-up; OK for BC547, though a larger value (e.g. 1k) would reduce current further while usually still working.
+- Q3 (BC547): Appropriate for an open-collector PWM pull-down. With R3=2k base resistor it should saturate fine. R4=470Ω limits fault current and reduces sink current further; still typically fine for 25 kHz PWM into the fan’s internal pull-up.
 - R6/C1 on tacho: 10k + 100nF gives a ~1 ms time constant (cutoff ~160 Hz). This is generally OK for ~1–3k RPM fans (tacho tens of Hz), but if you ever use higher-RPM fans you may want to reduce C1 (e.g. 10–47 nF) to avoid rounding pulses too much.
 - Decoupling: The netlist shows no explicit +3.3V-to-GND decoupling capacitor anymore (C1 is used on tacho). Adding a separate 100nF near the MCU/sensor VDD is recommended.
 
@@ -58,13 +58,16 @@ This report is derived from the exported netlist, so it reflects **actual electr
 - U1:3 (GND)
 - U1:4 (GND)
 
-### GPIO5
+### GPIO3
 - R2:2
 
-### GPIO6
+### GPIO5
 - R3:2
 
-### GPIO8
+### GPIO7
+- U1:2 (SDA / data)
+
+### GPIO9
 - R5:2
 
 ### Net-(M1-+)  (switched fan +12 rail)
@@ -103,22 +106,19 @@ This report is derived from the exported netlist, so it reflects **actual electr
 ### unconnected-(M2-Tacho-Pad3)
 - M2:3 (Tacho)
 
-### unconnected-(U1-SDA-Pad2)
-- U1:2 (SDA / data)
-
 ---
 
 ## Cross-check vs ESPHome (expected wiring)
 
 ESPHome config in `fancontrol-2/espfan-s2.yaml` expects:
 
-- `GPIO5` = fan power enable (drives high-side switch)
-- `GPIO6` = PWM output
+- `GPIO3` = fan power enable (drives high-side switch)
+- `GPIO5` = PWM output
 - `GPIO7` = DHT22 data
-- `GPIO8` = fan tachometer input
+- `GPIO9` = fan tachometer input
 
 ### What matches
-- `GPIO5` drives Q2 base through R2, and Q2 pulls Q1 gate down → **fan power enable topology matches**.
+- `GPIO3` drives Q2 base through R2, and Q2 pulls Q1 gate down → **fan power enable topology matches**.
 - PWM is implemented as an NPN open-collector pull-down (Q3) with a series resistor (R4) → **correct part type/topology for 4-wire fan PWM**.
 - Tacho now has an external pull-up (R6) plus a capacitor to GND (C1), and a series resistor to the GPIO (R5) → **matches the proposed tacho hardening**.
 
@@ -140,8 +140,8 @@ ESPHome config in `fancontrol-2/espfan-s2.yaml` expects:
 
 ### PWM line (recommended: open-drain/open-collector)
 - Implemented: **Yes** (Q3 as NPN pull-down, emitter to GND, collector pulling the PWM net low).
-- Added series resistor: **Yes** (R4 = 300 Ω between PWM net and Q3 collector).
-- GPIO mapping: **Now correct** (`GPIO6 → R3 → Q3 base`).
+- Added series resistor: **Yes** (R4 = 470 Ω between PWM net and Q3 collector).
+- GPIO mapping: **Now correct** (`GPIO5 → R3 → Q3 base`).
 
 Caveat: this stage **inverts** the logic (GPIO HIGH turns the transistor ON → PWM pulled LOW). In ESPHome you’ll likely need to set the LEDC output as inverted (or otherwise invert duty), depending on how you want the duty cycle interpreted.
 
@@ -149,14 +149,14 @@ Caveat: this stage **inverts** the logic (GPIO HIGH turns the transistor ON → 
 - Implemented: **Yes**.
    - Pull-up: R6 = 10k from `+3.3V` to the tacho signal.
    - Filter cap: C1 = 100nF from the tacho signal to `GND`.
-   - Series resistor: R5 = 2k between tacho signal and `GPIO8`.
+   - Series resistor: R5 = 4.7k between tacho signal and `GPIO9`.
 
 ---
 
 ## Summary
 
 - Power-enable switch: topology matches, and Q1 is now oriented as expected (`S` on `+12V`, `D` on fan rail).
-- PWM protection (open-collector): topology matches and now uses `GPIO6` as expected.
+- PWM protection (open-collector): topology matches and now uses `GPIO5` as expected.
 - Tacho hardening: now matches the proposed pull-up + RC + series resistor pattern.
 - Remaining note: ensure the DHT22 data line has the required pull-up resistor (if your sensor breakout doesn’t include one).
 

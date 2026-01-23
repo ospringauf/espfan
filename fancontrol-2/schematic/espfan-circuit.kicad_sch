@@ -1941,7 +1941,7 @@
 			)
 		)
 	)
-	(global_label "GPIO5"
+	(global_label "GPIO3"
 		(shape input)
 		(at 77.47 111.76 180)
 		(fields_autoplaced yes)
@@ -1963,7 +1963,7 @@
 			)
 		)
 	)
-	(global_label "GPIO6"
+	(global_label "GPIO5"
 		(shape input)
 		(at 119.38 147.32 180)
 		(fields_autoplaced yes)
@@ -1985,7 +1985,7 @@
 			)
 		)
 	)
-	(global_label "GPIO8"
+	(global_label "GPIO9"
 		(shape input)
 		(at 128.27 123.19 180)
 		(fields_autoplaced yes)
@@ -2092,7 +2092,7 @@
 				)
 			)
 		)
-		(property "Value" "300"
+		(property "Value" "470"
 			(at 148.59 148.59 90)
 			(effects
 				(font
@@ -2573,7 +2573,7 @@
 				)
 			)
 		)
-		(property "Value" "2k"
+		(property "Value" "4.7k"
 			(at 132.08 119.38 90)
 			(effects
 				(font

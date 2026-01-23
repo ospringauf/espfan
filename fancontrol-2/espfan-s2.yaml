@@ -23,10 +23,11 @@ substitutions:
   # GPIO mapping (ESP32-S2)
   # Chosen as a contiguous block for easier routing on one PCB edge.
   # Avoids ESP32 boot/strapping pins (notably GPIO0 on most ESP32 variants).
-  pin_fan_power_enable: GPIO5
-  pin_fan_pwm: GPIO6
+  # Updated mapping: choose outer-edge pins for easier wiring.
+  pin_fan_power_enable: GPIO3
+  pin_fan_pwm: GPIO5
   pin_dht22: GPIO7
-  pin_fan_tacho: GPIO8
+  pin_fan_tacho: GPIO9
 
   # Fan type: Arctic P14 Slim PWM PST (3x)
   # rpm_multiplier: "0.5"  # RPM calculation multiplier (typically 0.5 for 2 pulses/rev)
