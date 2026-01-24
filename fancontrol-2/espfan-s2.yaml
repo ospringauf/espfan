@@ -29,15 +29,17 @@ substitutions:
   pin_dht22: GPIO7
   pin_fan_tacho: GPIO9
 
+  # Onboard LED (per LOLIN S2 Mini schematic)
+  pin_status_led: GPIO15
+  update_interval: "60s"  # Sensor update interval
+
   # Fan type: Arctic P14 Slim PWM PST (3x)
   # rpm_multiplier: "0.5"  # RPM calculation multiplier (typically 0.5 for 2 pulses/rev)
   # fan_min_power: "0.20"  # Minimum PWM power (20%) - prevents fan buzzing at low speeds
-  # update_interval: "30s"  # Sensor update interval
 
   # Fan type: Thermalright TL-C14CW-S
   rpm_multiplier: "0.5"  # RPM calculation multiplier (typically 0.5 for 2 pulses/rev)
   fan_min_power: "0.20"  # Minimum PWM power (20%) - prevents fan buzzing at low speeds
-  update_interval: "60s"  # Sensor update interval
 
 
 # Enable logging
@@ -67,6 +69,13 @@ captive_portal:
 # Web server (optional, for debugging)
 web_server:
   port: 80
+
+
+# Onboard status LED
+status_led:
+  pin:
+    number: ${pin_status_led}
+    inverted: false  # active-high
 
 
 # GPIO output for MOSFET power switch (enable/disable fans completely)
@@ -154,14 +163,16 @@ sensor:
     id: fan1_rpm
     unit_of_measurement: 'RPM'
     accuracy_decimals: 0
-    use_pcnt: false  # Disable hardware PCNT to allow larger internal_filter
-    internal_filter: 500us  # Software glitch filter (requires use_pcnt: false)
-    update_interval: 60s
+
+    # use_pcnt: false  # Disable hardware PCNT to allow larger internal_filter
+    # internal_filter: 300us  # Software glitch filter (requires use_pcnt: false)
+
+    update_interval: ${update_interval}
     # Smooth the RPM a bit
     filters:
-      - sliding_window_moving_average:
-          window_size: 3
-          send_every: 1
+      # - sliding_window_moving_average:
+      #     window_size: 3
+      #     send_every: 1
       - multiply: ${rpm_multiplier}
 
 # Mode selection switch (Auto/Manual)

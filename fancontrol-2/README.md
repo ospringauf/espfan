@@ -1,4 +1,4 @@
-# ESP Fan Controller
+# Fan Controller
 
 ESPHome-based fan controller for 12V PWM fans integrated with Home Assistant.
 
@@ -6,12 +6,12 @@ ESPHome-based fan controller for 12V PWM fans integrated with Home Assistant.
 
 ### Components Used
 
-- **Microcontroller**: LOLIN/Wemos ESP32-S2 Mini
+- **Microcontroller**: [LOLIN/Wemos ESP32-S2 Mini](https://www.wemos.cc/en/latest/s2/s2_mini.html)
 - ~~**Fans**: 2x Thermalright TL-C14CW (14cm, 4-pin PWM, max 0.13A each)~~
-- **Fans**: 3x Arctic P14 Slim PWM PST (120-1800 rpm, 0.19A, 12V, 4-pin)
-- **Temperature Sensor**: DHT22 (temperature and humidity)
-- **Buck Converter**: MP2315 (12V → 5V, 3A, ~95% efficiency)
-- **MOSFET**: IRF4905 (P-channel, high-side switch, TO-220)
+- **Fans**: 4-pin 12V PWM fans (count/type may vary)
+- **Temperature Sensor**: DHT22 module (temperature and humidity; module includes pull-up)
+- **Buck Converter**: MP2315 module (12V → 5V)
+- **MOSFET**: NDP6020P (P-channel, high-side switch)
 - **Transistors**:
    - BC547 (NPN, MOSFET gate driver)
    - BC547 (NPN, PWM open-collector pull-down)
@@ -23,7 +23,7 @@ ESPHome-based fan controller for 12V PWM fans integrated with Home Assistant.
    - 4.7kΩ (series on tacho into GPIO9)
    - 10kΩ (tacho pull-up to +3.3V)
    - 100nF (tacho RC filter to GND)
-- **Power Supply**: 12V 2-4A (sufficient for two fans + ESP32)
+- **Power Supply**: 12V (size for your fan count/current)
 - **WiFi**: Uses the board's built-in antenna
 
 ### TODO
@@ -32,7 +32,7 @@ ESPHome-based fan controller for 12V PWM fans integrated with Home Assistant.
 Remaining optional improvements:
 
 - Add an explicit 100nF decoupling capacitor between +3.3V and GND near the ESP32-S2 module/sensor.
-- If your DHT22/AM2302 is a bare sensor (not a module), ensure there is a 10k pull-up on the data line.
+- DHT22 is assumed to be a module with the required pull-up already present.
 
 ### Why High-Side Switching?
 
@@ -52,9 +52,11 @@ This file documents the ESP32-S2 variant (see `fancontrol-2/espfan-s2.yaml`). Pi
 | GND | Common ground | Fans GND, ESP32‑S2 GND, MP2315 GND, DHT22 GND | Common ground is critical |
 
 ![ESP32-S2-mini pinout](esp32s2mini_pinout.png)
+
 ## Wiring
 
 ### Circuit Diagram
+
 
 ![schematic](schematic.png)
 
@@ -69,13 +71,13 @@ This file documents the ESP32-S2 variant (see `fancontrol-2/espfan-s2.yaml`). Pi
 - **VCC** (Pin 1) → ESP32-S2 3.3V
 - **Data** (Pin 2) → GPIO7
 - **GND** (Pin 4) → ESP32-S2 GND
-- Add a 10kΩ pull-up resistor between VCC and Data (or use DHT22 module with built-in resistor)
+- Using a DHT22 module: the pull-up resistor is typically built in.
 
 ### Fan Connections (4-pin PWM fan)
 
 Each fan has 4 wires:
 1. **Black** - Ground (GND) → Power supply GND (common ground with ESP32)
-2. **Yellow** - +12V → IRF4905 Drain (pin 2) - switched power
+2. **Yellow** - +12V → NDP6020P Drain - switched power
 3. **Green** - Tachometer signal → GPIO9
 4. **Blue** - PWM control → PWM open-collector stage (driven by GPIO5)
 
@@ -85,7 +87,7 @@ The system is powered from a single 12V power supply:
 
 ```
 12V Power Supply (2-4A recommended)
-   ├─[+12V]─→ IRF4905 Source → Fans (switched)
+   ├─[+12V]─→ NDP6020P Source → Fans (switched)
    ├─[+12V]─→ MP2315 Buck Converter IN+
    └─[GND]──→ MP2315 GND, BC547 Emitter, Fans GND, ESP32-S2 GND, DHT22 GND
 
@@ -106,7 +108,7 @@ MP2315 Buck Converter (12V → 5V)
 
 **MP2315 Buck Converter Setup:**
 1. Connect 12V input to MP2315 IN+ and GND
-2. Solder bridge for 5V output
+2. Set the module to 5V output (this build uses the module's 5V solder bridge)
 4. Connect 5V output to ESP32-S2 Mini USB 5V/VBUS (USB connector/cable or VBUS pad)
 
 **Power Supply Sizing:**
@@ -120,7 +122,8 @@ MP2315 Buck Converter (12V → 5V)
 - The tachometer signals are open-collector outputs that pull to ground
 - The tacho input uses an external pull-up, RC filter, and a series resistor (see TODO section above)
 - PWM frequency is set to 25kHz (standard for 4-pin PWM fans)
-- Both fans share the same PWM signal, so they run at the same speed
+- All fans share the same PWM signal, so they run at the same speed
+- RPM is measured from a single fan's tacho signal (typically the first fan)
 - PWM is driven through an inverting open-collector stage; ESPHome is configured with `inverted: true`
 - The 10kΩ pullup resistor keeps the MOSFET OFF during ESP32 boot/reset
 - Avoid using GPIO0 as a control signal in this design
