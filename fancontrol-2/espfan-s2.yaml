@@ -13,8 +13,8 @@ esp32:
 
 # Substitutions for easy configuration
 substitutions:
-  temp_min: "34.0"  # Temperature at which fan starts (0% speed)
-  temp_max: "60.0"  # Temperature at which fan reaches 100% speed
+  temp_min: "32.0"  # Temperature at which fan starts (0% speed)
+  temp_max: "65.0"  # Temperature at which fan reaches 100% speed
   temp_hysteresis: "2.0"  # Temperature hysteresis to prevent rapid cycling
 
   # Power (hardware note)
@@ -109,7 +109,11 @@ fan:
 # DHT22 Temperature and Humidity Sensor
 sensor:
   - platform: dht
-    pin: ${pin_dht22}
+    pin: 
+      number: ${pin_dht22}
+      mode:
+        input: true
+        pullup: true # workaround for "temperature read error" issues?
     model: DHT22
     temperature:
       name: "Temperature"

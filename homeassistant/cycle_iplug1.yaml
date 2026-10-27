@@ -1,0 +1,20 @@
+alias: cycle_iplug1
+description: Cycle iplug1 twice a day if it is on
+triggers:
+  - trigger: time
+    at: "08:00:00"
+  - trigger: time
+    at: "14:00:00"
+conditions:
+  - condition: state
+    entity_id: switch.iplug1
+    state: "on"
+actions:
+  - action: switch.turn_off
+    target:
+      entity_id: switch.iplug1
+  - delay: "00:00:05"
+  - action: switch.turn_on
+    target:
+      entity_id: switch.iplug1
+mode: single

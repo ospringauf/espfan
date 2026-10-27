@@ -61,6 +61,7 @@ ferraris:
   id: ferraris_meter
   digital_input: GPIO4
   energy_start_value: last_energy_value
+  debounce_threshold: 600
 
 # numeric sensors
 sensor:
