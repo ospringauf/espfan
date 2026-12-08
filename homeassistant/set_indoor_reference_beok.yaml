@@ -1,0 +1,18 @@
+alias: set_indoor_reference_beok
+description: set reference temperature from BEOK thermostat
+triggers:
+  - triggers:
+      - entity_id: climate.beok_thermostat
+        attribute: current_temperature
+        for: '00:00:05'
+        trigger: state
+conditions: []
+actions:
+  - target:
+      entity_id: input_number.indoor_reference
+    data:
+      value: >-
+        {{ (state_attr('climate.beok_thermostat', 'current_temperature') |
+        float)  }}
+    action: input_number.set_value
+mode: single
